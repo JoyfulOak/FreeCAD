@@ -16,6 +16,22 @@ endif()
 #
 if(FREECAD_CREATE_MAC_APP)
 
+find_program(MACDEPLOYQT_EXECUTABLE
+    NAMES macdeployqt
+    HINTS
+        /opt/homebrew/bin
+        /usr/local/bin
+)
+
+if(NOT MACDEPLOYQT_EXECUTABLE AND Qt6_DIR)
+    find_program(MACDEPLOYQT_EXECUTABLE
+        NAMES macdeployqt
+        HINTS
+            "${Qt6_DIR}/../../../bin"
+            "${Qt6Core_DIR}/../../../bin"
+    )
+endif()
+
 set(PYTHON_DIR_BASENAME python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR})
 
 if(Python3_LIBRARY_DIRS)
@@ -202,6 +218,24 @@ endforeach()
 install(CODE "execute_process(COMMAND chmod -R a+w ${CMAKE_INSTALL_LIBDIR})")
 
 get_filename_component(APP_PATH ${CMAKE_INSTALL_PREFIX} PATH)
+
+if(MACDEPLOYQT_EXECUTABLE)
+install(CODE
+  "message(STATUS \"Bundling Qt frameworks with macdeployqt...\")
+  execute_process(
+    COMMAND \"${MACDEPLOYQT_EXECUTABLE}\"
+    \"${APP_PATH}\"
+    -always-overwrite
+    -verbose=2
+    RESULT_VARIABLE _macdeployqt_result
+  )
+  if(NOT _macdeployqt_result EQUAL 0)
+    message(FATAL_ERROR \"macdeployqt failed: ${_macdeployqt_result}\")
+  endif()
+  ")
+else()
+    message(WARNING "macdeployqt not found, Qt frameworks will not be bundled automatically")
+endif()
 
 install(CODE
   "message(STATUS \"Making bundle relocatable...\")

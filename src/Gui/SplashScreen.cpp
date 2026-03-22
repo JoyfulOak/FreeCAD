@@ -356,11 +356,13 @@ QPixmap SplashScreen::splashImage()
             }
         }
 
+        const bool isFreeCADMacOS = (title == QLatin1String("FreeCAD MacOS"));
+
         QFont fontExe = painter.font();
         fontExe.setPointSizeF(20.0);
         QFontMetrics metricExe(fontExe);
         int l = QtTools::horizontalAdvance(metricExe, title);
-        if (title == QLatin1String("FreeCAD")) {
+        if (title == QLatin1String("FreeCAD") || isFreeCADMacOS) {
             l = 0.0;  // "FreeCAD" text is already part of the splashscreen, version goes below it
         }
         int w = splash_image.width();
@@ -387,14 +389,23 @@ QPixmap SplashScreen::splashImage()
         if (color.isValid()) {
             painter.setPen(color);
             painter.setFont(fontExe);
-            if (title != QLatin1String("FreeCAD")) {
+            if (isFreeCADMacOS) {
+                QFont subtitleFont = painter.font();
+                subtitleFont.setPointSizeF(11.5);
+                subtitleFont.setBold(true);
+                subtitleFont.setStretch(QFont::SemiExpanded);
+                painter.setFont(subtitleFont);
+                painter.drawText(134, 104, QStringLiteral("MacOS"));
+                painter.setFont(fontExe);
+            }
+            else if (title != QLatin1String("FreeCAD")) {
                 // FreeCAD's Splashscreen already contains the EXE name, no need to draw it
                 painter.drawText(x, y, title);
             }
             painter.setFont(fontVer);
             painter.drawText(x + (l + 235), y - 7, version);
             QColor warningColor(QString::fromStdString(wc->second));
-            if (suffix == QLatin1String("dev") && warningColor.isValid()) {
+            if (suffix == QLatin1String("dev") && warningColor.isValid() && !isFreeCADMacOS) {
                 fontVer.setPointSizeF(14.0);
                 painter.setFont(fontVer);
                 const int lineHeight = metricVer.lineSpacing();

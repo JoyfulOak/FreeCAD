@@ -59,6 +59,12 @@ Compiling
 See the [Developers Handbook – Getting Started](https://freecad.github.io/DevelopersHandbook/gettingstarted/)
 for build instructions.
 
+For macOS developers who want a Finder-launchable standalone `FreeCAD MacOS.app` from a
+local source build, see:
+
+- [docs/chatbot_build_freecad_mac_app.md](/Users/justin/Documents/GitHub/FreeCAD/docs/chatbot_build_freecad_mac_app.md)
+- [docs/chatbot_build_freecad_mac_app_commands.md](/Users/justin/Documents/GitHub/FreeCAD/docs/chatbot_build_freecad_mac_app_commands.md)
+
 
 Reporting Issues
 ---------

@@ -367,6 +367,12 @@ endif(FREECAD_USE_PCH)
 target_sources(FreeCADApp PRIVATE ${FreeCADApp_SRCS})
 target_link_libraries(FreeCADApp ${FreeCADApp_LIBS})
 
+if(APPLE)
+    set_target_properties(FreeCADApp PROPERTIES
+        BUILD_WITH_INSTALL_RPATH FALSE
+        INSTALL_RPATH "@loader_path;@loader_path/../Frameworks;@loader_path/../lib")
+endif()
+
 if (MSVC)
     target_compile_definitions(FreeCADApp PRIVATE WIN32_LEAN_AND_MEAN)
     target_compile_options(FreeCADApp PRIVATE /wd4251 /wd4273 /wd4275)

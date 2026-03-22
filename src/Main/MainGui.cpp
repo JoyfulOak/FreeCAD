@@ -38,20 +38,27 @@
 #include <cstdio>
 #include <map>
 #include <stdexcept>
+#include <vector>
 
 #include <QApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QLocale>
 #include <QMessageBox>
+#include <QStandardPaths>
+#include <QStringList>
+
+#if defined(FC_OS_MACOSX)
+# include <mach-o/dyld.h>
+#endif
 
 // FreeCAD header
 #include <App/Application.h>
-#include <App/ProgramInformation.h>
 #include <Base/ConsoleObserver.h>
 #include <Base/Interpreter.h>
 #include <Base/Parameter.h>
 #include <Base/Exception.h>
 #include <Gui/Application.h>
-#include <Gui/ProgramInformation.h>
 
 
 void PrintInitHelp();
@@ -103,20 +110,19 @@ static bool inGuiMode()
         || App::Application::Config()["RunMode"] == "Internal";
 }
 
-static void displayInfo(const std::string& msg, bool preformatted = true)
+static void displayInfo(const QString& msg, bool preformatted = true)
 {
     if (inGuiMode()) {
-        QString qMsg = QString::fromStdString(msg);
         QString appName = QString::fromStdString(App::Application::getExecutableName());
         QMessageBox msgBox;
         msgBox.setIcon(QMessageBox::Information);
         msgBox.setWindowTitle(appName);
-        msgBox.setDetailedText(qMsg);
-        msgBox.setText(preformatted ? QStringLiteral("<pre>%1</pre>").arg(qMsg) : qMsg);
+        msgBox.setDetailedText(msg);
+        msgBox.setText(preformatted ? QStringLiteral("<pre>%1</pre>").arg(msg) : msg);
         msgBox.exec();
     }
     else {
-        std::cout << msg;
+        std::cout << msg.toStdString();
     }
 }
 
@@ -132,6 +138,65 @@ static void displayCritical(const QString& msg, bool preformatted = true)
         std::cerr << msg.toStdString();
     }
 }
+
+#if defined(FC_OS_MACOSX)
+static void configureBundledPythonEnvironment()
+{
+    uint32_t pathSize = 1024;
+    std::vector<char> executablePathBuffer(pathSize);
+    if (_NSGetExecutablePath(executablePathBuffer.data(), &pathSize) != 0) {
+        executablePathBuffer.resize(pathSize);
+    }
+    if (_NSGetExecutablePath(executablePathBuffer.data(), &pathSize) != 0) {
+        return;
+    }
+
+    QString executablePath = QFileInfo(QString::fromUtf8(executablePathBuffer.data()))
+                                 .canonicalFilePath();
+    if (executablePath.isEmpty()) {
+        return;
+    }
+
+    QDir contentsDir = QFileInfo(executablePath).dir();
+    if (!contentsDir.cdUp()) {
+        return;
+    }
+
+    if (!QFileInfo::exists(contentsDir.filePath(QStringLiteral("Info.plist")))) {
+        return;
+    }
+
+    const QString bundlePythonDir = contentsDir.filePath(
+        QStringLiteral("lib/") + QStringLiteral(FC_BUNDLE_PYTHON_VERSION));
+    const QStringList pythonPaths {
+        contentsDir.filePath(QStringLiteral("Resources/share/FreeCAD/lib")),
+        bundlePythonDir,
+        bundlePythonDir + QStringLiteral("/site-packages")
+    };
+    const QString appName = QStringLiteral("FreeCAD MacOS");
+    const QString userConfigDir = QDir::home().filePath(
+        QStringLiteral("Library/Preferences/") + appName);
+    const QString userDataDir = QDir::home().filePath(
+        QStringLiteral("Library/Application Support/") + appName);
+    const QString userTempDir = QDir::home().filePath(
+        QStringLiteral("Library/Caches/") + appName);
+
+    QDir().mkpath(userConfigDir);
+    QDir().mkpath(userDataDir);
+    QDir().mkpath(userTempDir);
+
+    qputenv("PYTHONHOME", contentsDir.absolutePath().toUtf8());
+    qputenv("PYTHONPATH", pythonPaths.join(QLatin1Char(':')).toUtf8());
+    qputenv("FREECAD_USER_HOME", userConfigDir.toUtf8());
+    qputenv("FREECAD_USER_DATA", userDataDir.toUtf8());
+    qputenv("FREECAD_USER_TEMP", userTempDir.toUtf8());
+    qputenv("DYLD_LIBRARY_PATH",
+            (contentsDir.filePath(QStringLiteral("Frameworks"))
+             + QStringLiteral(":")
+             + contentsDir.filePath(QStringLiteral("lib")))
+                .toUtf8());
+}
+#endif
 
 int main(int argc, char** argv)
 {
@@ -150,6 +215,7 @@ int main(int argc, char** argv)
 #elif defined(FC_OS_MACOSX)
     (void)QLocale::system();
     putenv("PYTHONPATH=");
+    configureBundledPythonEnvironment();
 #elif defined(__MINGW32__)
     const char* mingw_prefix = getenv("MINGW_PREFIX");
     const char* py_home = getenv("PYTHONHOME");
@@ -192,6 +258,9 @@ int main(int argc, char** argv)
 
     // Name and Version of the Application
     App::Application::Config()["ExeName"] = "FreeCAD";
+#if defined(FC_OS_MACOSX)
+    App::Application::Config()["ExeName"] = "FreeCAD MacOS";
+#endif
     App::Application::Config()["ExeVendor"] = "FreeCAD";
     App::Application::Config()["AppDataSkipVendor"] = "true";
     App::Application::Config()["MaintainerUrl"] = "https://freecad.org";
@@ -263,21 +332,19 @@ int main(int argc, char** argv)
     }
     catch (const Base::ProgramInformation& e) {
         QApplication app(argc, argv);
-        if (std::strcmp(e.what(), App::ProgramInformation::verboseVersionEmitMessage) == 0) {
-            std::stringstream str;
+        QString msg = QString::fromUtf8(e.what());
+        if (msg == QLatin1String(App::Application::verboseVersionEmitMessage)) {
+            QString data;
+            QTextStream str(&data);
             const std::map<std::string, std::string> config = App::Application::Config();
 
-            App::ProgramInformation::getVerboseCommonInfo(str, config);
-            Gui::ProgramInformation::getStyleInformation(str);
-            Gui::ProgramInformation::getNavigationStyleInformation(str);
-            Gui::ProgramInformation::getDpiInformation(str);
-            App::ProgramInformation::getVerboseAddOnsInfo(str, config);
+            App::Application::getVerboseCommonInfo(str, config);
+            Gui::Application::getVerboseDPIStyleInfo(str);
+            App::Application::getVerboseAddOnsInfo(str, config);
 
-            displayInfo(str.str());
+            msg = data;
         }
-        else {
-            displayInfo(e.what());
-        }
+        displayInfo(msg);
         exit(0);
     }
     catch (const Base::Exception& e) {

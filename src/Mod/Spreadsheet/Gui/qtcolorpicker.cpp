@@ -291,11 +291,11 @@ QtColorPicker::QtColorPicker(QWidget *parent,
 
     // Create color grid popup and connect to it.
     popup = new ColorPickerPopup(cols, withColorDialog, this);
-    connect(popup, &ColorPickerPopup::selected, this, &QtColorPicker::setCurrentColor);
-    connect(popup, &ColorPickerPopup::hid, this, &QtColorPicker::popupClosed);
+    connect(popup, SIGNAL(selected(const QColor &)), this, SLOT(setCurrentColor(const QColor &)));
+    connect(popup, SIGNAL(hid()), this, SLOT(popupClosed()));
 
     // Connect this push button's pressed() signal.
-    connect(this, &QtColorPicker::toggled, this, &QtColorPicker::buttonPressed);
+    connect(this, SIGNAL(toggled(bool)), this, SLOT(buttonPressed(bool)));
 }
 
 /*!
@@ -562,7 +562,7 @@ ColorPickerPopup::ColorPickerPopup(int width, bool withColorDialog,
         moreButton->setFixedWidth(24);
         moreButton->setFixedHeight(21);
         moreButton->setFrameRect(QRect(2, 2, 20, 17));
-        connect(moreButton, &ColorPickerButton::clicked, this, &ColorPickerPopup::getColorFromDialog);
+        connect(moreButton, SIGNAL(clicked()), this, SLOT(getColorFromDialog()));
     }
     else {
         moreButton = nullptr;
@@ -629,7 +629,7 @@ void ColorPickerPopup::insertColor(const QColor &col, const QString &text, int i
     }
     item->setFocus();
 
-    connect(item, &ColorPickerItem::selected, this, &ColorPickerPopup::updateSelected);
+    connect(item, SIGNAL(selected()), this, SLOT(updateSelected()));
 
     if (index == -1)
         index = items.count();

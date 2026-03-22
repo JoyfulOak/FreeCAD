@@ -75,24 +75,39 @@ macro(InitializeFreeCADBuildOptions)
     option(BUILD_DESIGNER_PLUGIN "Build and install the designer plugin" OFF)
 
     if(APPLE)
-        option(FREECAD_CREATE_MAC_APP "Create app bundle on install" OFF)
+        option(FREECAD_CREATE_MAC_APP "Create app bundle on install" ON)
 
+        set(FREECAD_MACOS_APP_NAME "FreeCAD MacOS" CACHE STRING "macOS app bundle display name")
+        set(FREECAD_MACOS_APP_BUNDLE "${FREECAD_MACOS_APP_NAME}.app")
         if(FREECAD_CREATE_MAC_APP)
+            if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+                set(CMAKE_INSTALL_PREFIX
+                    ${CMAKE_BINARY_DIR}
+                    CACHE PATH "Install path prefix, prepended onto install directories." FORCE)
+            endif()
+
             install(
                 DIRECTORY ${CMAKE_SOURCE_DIR}/src/MacAppBundle/FreeCAD.app/
-                DESTINATION ${CMAKE_INSTALL_PREFIX}/${PROJECT_NAME}.app
+                DESTINATION ${CMAKE_INSTALL_PREFIX}/${FREECAD_MACOS_APP_BUNDLE}
             )
 
-            # It should be safe to assume we've got sed on OSX...
             install(CODE "
                 execute_process(COMMAND
-                    sed -i \"\" -e s/VERSION_STRING_FROM_CMAKE/${PACKAGE_VERSION}/
-                    -e s/NAME_STRING_FROM_CMAKE/${PROJECT_NAME}/
-                    ${CMAKE_INSTALL_PREFIX}/${PROJECT_NAME}.app/Contents/Info.plist)
+                    /usr/bin/plutil -replace CFBundleName -string ${FREECAD_MACOS_APP_NAME}
+                    ${CMAKE_INSTALL_PREFIX}/${FREECAD_MACOS_APP_BUNDLE}/Contents/Info.plist)
+                execute_process(COMMAND
+                    /usr/bin/plutil -replace CFBundleDisplayName -string ${FREECAD_MACOS_APP_NAME}
+                    ${CMAKE_INSTALL_PREFIX}/${FREECAD_MACOS_APP_BUNDLE}/Contents/Info.plist)
+                execute_process(COMMAND
+                    /usr/bin/plutil -replace CFBundleShortVersionString -string ${PACKAGE_VERSION}
+                    ${CMAKE_INSTALL_PREFIX}/${FREECAD_MACOS_APP_BUNDLE}/Contents/Info.plist)
+                execute_process(COMMAND
+                    /usr/bin/plutil -replace CFBundleVersion -string ${PACKAGE_VERSION}
+                    ${CMAKE_INSTALL_PREFIX}/${FREECAD_MACOS_APP_BUNDLE}/Contents/Info.plist)
                    ")
 
             set(CMAKE_INSTALL_PREFIX
-                ${CMAKE_INSTALL_PREFIX}/${PROJECT_NAME}.app/Contents)
+                ${CMAKE_INSTALL_PREFIX}/${FREECAD_MACOS_APP_BUNDLE}/Contents)
             set(CMAKE_INSTALL_LIBDIR ${CMAKE_INSTALL_PREFIX}/lib )
         endif(FREECAD_CREATE_MAC_APP)
         set(CMAKE_MACOSX_RPATH TRUE )

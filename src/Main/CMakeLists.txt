@@ -4,6 +4,11 @@ configure_file(freecad.rc.cmake ${CMAKE_CURRENT_BINARY_DIR}/freecad.rc)
 configure_file(freecadCmd.rc.cmake ${CMAKE_CURRENT_BINARY_DIR}/freecadCmd.rc)
 file(COPY icon.ico DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 
+set(FREECAD_BUNDLE_INSTALL_RPATH
+    "@executable_path/../Frameworks;@executable_path/../lib")
+set(FREECAD_BUNDLE_LOADER_RPATH
+    "@loader_path;@loader_path/../Frameworks;@loader_path/../lib")
+
 ######################## FreeCADMain ########################
 if(BUILD_GUI)
 
@@ -27,6 +32,13 @@ if(BUILD_GUI)
 
     add_executable(FreeCADMain WIN32 ${FreeCAD_SRCS})
     target_link_libraries(FreeCADMain ${FreeCAD_LIBS})
+    if(APPLE)
+        target_compile_definitions(FreeCADMain PRIVATE
+            FC_BUNDLE_PYTHON_VERSION="python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}")
+        set_target_properties(FreeCADMain PROPERTIES
+            BUILD_WITH_INSTALL_RPATH FALSE
+            INSTALL_RPATH "${FREECAD_BUNDLE_INSTALL_RPATH}")
+    endif()
     if (FREECAD_WARN_ERROR)
         target_compile_warn_error(FreeCADMain)
     endif()
@@ -76,6 +88,13 @@ endif(NOT BUILD_DYNAMIC_LINK_PYTHON)
 target_link_libraries(FreeCADMainCmd
     ${FreeCADMainCmd_LIBS}
 )
+if(APPLE)
+    target_compile_definitions(FreeCADMainCmd PRIVATE
+        FC_BUNDLE_PYTHON_VERSION="python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}")
+    set_target_properties(FreeCADMainCmd PROPERTIES
+        BUILD_WITH_INSTALL_RPATH FALSE
+        INSTALL_RPATH "${FREECAD_BUNDLE_INSTALL_RPATH}")
+endif()
 if (FREECAD_WARN_ERROR)
     target_compile_warn_error(FreeCADMainCmd)
 endif()
@@ -107,6 +126,11 @@ SET(FreeCADMainPy_SRCS
 add_library(FreeCADMainPy SHARED ${FreeCADMainPy_SRCS})
 
 target_link_libraries(FreeCADMainPy FreeCADApp)
+if(APPLE)
+    set_target_properties(FreeCADMainPy PROPERTIES
+        BUILD_WITH_INSTALL_RPATH FALSE
+        INSTALL_RPATH "${FREECAD_BUNDLE_LOADER_RPATH}")
+endif()
 if (FREECAD_WARN_ERROR)
     target_compile_warn_error(FreeCADMainPy)
 endif()
@@ -135,6 +159,11 @@ if(BUILD_GUI)
     add_library(FreeCADGuiPy SHARED ${FreeCADGuiPy_SRCS})
 
     target_link_libraries(FreeCADGuiPy FreeCADGui)
+    if(APPLE)
+        set_target_properties(FreeCADGuiPy PROPERTIES
+            BUILD_WITH_INSTALL_RPATH FALSE
+            INSTALL_RPATH "${FREECAD_BUNDLE_LOADER_RPATH}")
+    endif()
     if (FREECAD_WARN_ERROR)
         target_compile_warn_error(FreeCADGuiPy)
     endif()

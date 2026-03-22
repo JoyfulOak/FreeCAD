@@ -91,9 +91,9 @@ void Workbench::activated()
                 foregroundColor->setCurrentColor(palette.color(QPalette::WindowText));
                 QObject::connect(
                     foregroundColor,
-                    &QtColorPicker::colorSet,
+                    SIGNAL(colorSet(const QColor&)),
                     workbenchHelper.get(),
-                    &WorkbenchHelper::setForegroundColor
+                    SLOT(setForegroundColor(const QColor&))
                 );
             }
             foregroundColor->setToolTip(QObject::tr("Sets the text color of cells"));
@@ -114,9 +114,9 @@ void Workbench::activated()
                 backgroundColor->setCurrentColor(palette.color(QPalette::Base));
                 QObject::connect(
                     backgroundColor,
-                    &QtColorPicker::colorSet,
+                    SIGNAL(colorSet(const QColor&)),
                     workbenchHelper.get(),
-                    &WorkbenchHelper::setBackgroundColor
+                    SLOT(setBackgroundColor(const QColor&))
                 );
             }
             backgroundColor->setToolTip(QObject::tr("Sets the background color of cells"));

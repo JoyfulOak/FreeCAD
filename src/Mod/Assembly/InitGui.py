@@ -60,6 +60,10 @@ class AssemblyWorkbench(Workbench):
 
         translate = FreeCAD.Qt.translate
 
+        # Import the GUI module first so its C++ commands are registered
+        # before Python builds the Assembly menu and toolbars.
+        import AssemblyGui
+
         # load the builtin modules
         from PySide import QtCore, QtGui
         from PySide.QtCore import QT_TRANSLATE_NOOP

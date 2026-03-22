@@ -32,7 +32,16 @@
 
 #include <cstdio>
 #include <ostream>
+#include <vector>
+#include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QString>
+#include <QStringList>
+
+#if defined(FC_OS_MACOSX)
+# include <mach-o/dyld.h>
+#endif
 
 // FreeCAD Base header
 #include <Base/Console.h>
@@ -52,6 +61,65 @@ const auto sBanner = fmt::format(
     FCCopyrightYear
 );
 
+#if defined(FC_OS_MACOSX)
+static void configureBundledPythonEnvironment()
+{
+    uint32_t pathSize = 1024;
+    std::vector<char> executablePathBuffer(pathSize);
+    if (_NSGetExecutablePath(executablePathBuffer.data(), &pathSize) != 0) {
+        executablePathBuffer.resize(pathSize);
+    }
+    if (_NSGetExecutablePath(executablePathBuffer.data(), &pathSize) != 0) {
+        return;
+    }
+
+    QString executablePath = QFileInfo(QString::fromUtf8(executablePathBuffer.data()))
+                                 .canonicalFilePath();
+    if (executablePath.isEmpty()) {
+        return;
+    }
+
+    QDir contentsDir = QFileInfo(executablePath).dir();
+    if (!contentsDir.cdUp()) {
+        return;
+    }
+
+    if (!QFileInfo::exists(contentsDir.filePath(QStringLiteral("Info.plist")))) {
+        return;
+    }
+
+    const QString bundlePythonDir = contentsDir.filePath(
+        QStringLiteral("lib/") + QStringLiteral(FC_BUNDLE_PYTHON_VERSION));
+    const QStringList pythonPaths {
+        contentsDir.filePath(QStringLiteral("Resources/share/FreeCAD/lib")),
+        bundlePythonDir,
+        bundlePythonDir + QStringLiteral("/site-packages")
+    };
+    const QString appName = QStringLiteral("FreeCAD MacOS");
+    const QString userConfigDir = QDir::home().filePath(
+        QStringLiteral("Library/Preferences/") + appName);
+    const QString userDataDir = QDir::home().filePath(
+        QStringLiteral("Library/Application Support/") + appName);
+    const QString userTempDir = QDir::home().filePath(
+        QStringLiteral("Library/Caches/") + appName);
+
+    QDir().mkpath(userConfigDir);
+    QDir().mkpath(userDataDir);
+    QDir().mkpath(userTempDir);
+
+    qputenv("PYTHONHOME", contentsDir.absolutePath().toUtf8());
+    qputenv("PYTHONPATH", pythonPaths.join(QLatin1Char(':')).toUtf8());
+    qputenv("FREECAD_USER_HOME", userConfigDir.toUtf8());
+    qputenv("FREECAD_USER_DATA", userDataDir.toUtf8());
+    qputenv("FREECAD_USER_TEMP", userTempDir.toUtf8());
+    qputenv("DYLD_LIBRARY_PATH",
+            (contentsDir.filePath(QStringLiteral("Frameworks"))
+             + QStringLiteral(":")
+             + contentsDir.filePath(QStringLiteral("lib")))
+                .toUtf8());
+}
+#endif
+
 int main(int argc, char** argv)
 {
     // Make sure that we use '.' as decimal point
@@ -64,10 +132,15 @@ int main(int argc, char** argv)
     if (!py_home && mingw_prefix) {
         _putenv_s("PYTHONHOME", mingw_prefix);
     }
+#elif defined(FC_OS_MACOSX)
+    configureBundledPythonEnvironment();
 #endif
 
     // Name and Version of the Application
     App::Application::Config()["ExeName"] = "FreeCAD";
+#if defined(FC_OS_MACOSX)
+    App::Application::Config()["ExeName"] = "FreeCAD MacOS";
+#endif
     App::Application::Config()["ExeVendor"] = "FreeCAD";
     App::Application::Config()["AppDataSkipVendor"] = "true";
 

@@ -81,6 +81,9 @@ PyMOD_INIT_FUNC(FreeCAD)
 {
     // Init phase ===========================================================
     App::Application::Config()["ExeName"] = "FreeCAD";
+#if defined(FC_OS_MACOSX)
+    App::Application::Config()["ExeName"] = "FreeCAD MacOS";
+#endif
     App::Application::Config()["ExeVendor"] = "FreeCAD";
     App::Application::Config()["AppDataSkipVendor"] = "true";
 
